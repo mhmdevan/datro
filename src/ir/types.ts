@@ -24,6 +24,22 @@ export interface Span {
   end: Location;
 }
 
+// ── Diagram Kinds ────────────────────────────────────────────────────────────
+
+export const DIAGRAM_KINDS = [
+  "architecture",
+  "mindmap",
+  "state",
+  "sequence",
+  "algorithm",
+] as const;
+
+export type DiagramKind = typeof DIAGRAM_KINDS[number];
+
+export function isKnownDiagramKind(v: string): v is DiagramKind {
+  return (DIAGRAM_KINDS as readonly string[]).includes(v);
+}
+
 // ── Node Types ───────────────────────────────────────────────────────────────
 
 export const NODE_TYPES = [
@@ -73,6 +89,8 @@ export interface IRMeta {
   sla?: string;            // e.g. "99.9%" — addresses Mermaid gap A
   criticality?: string;    // e.g. "P0" | "high" | "medium" | "low"
   createdAt?: string;
+  /** Diagram kind — drives the plugin registry dispatch */
+  kind?: DiagramKind;
   /** Additional arbitrary attributes */
   attrs: AttrMap;
   span?: Span;

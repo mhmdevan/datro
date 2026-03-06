@@ -6,6 +6,8 @@
  * datro fmt      <file> [--write]
  * datro export   <file> --to <dot|cytoscape|json>  [--out <path>]
  * datro render   <file> --out <path.svg|path.png>
+ * datro md render <file.md> [--out-dir <dir>] [--format svg|png]
+ * datro md check  <file.md>
  */
 
 import * as fs   from "fs";
@@ -16,6 +18,7 @@ import { validate }         from "../validator";
 import { format }           from "../formatter";
 import { exportDot, exportCytoscape, exportJsonIR, renderToFile, isGraphvizAvailable } from "../exporter";
 import { Diagnostic, DatroIR } from "../ir/types";
+import { renderMarkdownFile, checkMarkdownFile } from "../markdown/pipeline";
 
 const pkg = require("../../package.json");
 
@@ -229,6 +232,84 @@ program
     }
 
     console.log(`\x1b[32m✓\x1b[0m Rendered: ${outPath}`);
+  });
+
+// ── md ────────────────────────────────────────────────────────────────────────
+
+const md = program
+  .command("md")
+  .description("Process Datro code blocks embedded in Markdown files");
+
+md.command("render <file>")
+  .description("Parse, validate, and render all Datro blocks in a .md file to SVG/PNG")
+  .option("--out-dir <dir>",   "Directory for rendered output files (default: same dir as input)")
+  .option("--format <format>", "Output format: svg | png (default: svg)")
+  .option("--no-fail",         "Continue even when blocks have validation errors")
+  .action((file: string, opts: { outDir?: string; format?: string; fail?: boolean }) => {
+    if (!fs.existsSync(path.resolve(file))) {
+      die(`File not found: ${file}`);
+    }
+    const fmt = (opts.format ?? "svg") as "svg" | "png";
+    if (fmt !== "svg" && fmt !== "png") {
+      die(`Invalid format: '${opts.format}'. Valid: svg, png`);
+    }
+
+    const result = renderMarkdownFile(file, {
+      outDir:      opts.outDir,
+      format:      fmt,
+      failOnError: opts.fail !== false,
+    });
+
+    console.log(`\x1b[2m${file}\x1b[0m — ${result.totalBlocks} block(s)`);
+    for (const br of result.blocks) {
+      const errors = br.diagnostics.filter(d => d.severity === "error");
+      if (!br.ok) {
+        console.error(`  \x1b[31m✗\x1b[0m block at line ${br.block.startLine + 1}`);
+        for (const e of errors) {
+          console.error(`      ${e.code}: ${e.message}`);
+        }
+      } else {
+        const out = br.outputPath ? ` → ${path.relative(process.cwd(), br.outputPath)}` : " (no render — Graphviz unavailable)";
+        console.log(`  \x1b[32m✓\x1b[0m block at line ${br.block.startLine + 1}${out}`);
+      }
+    }
+
+    if (!result.ok) {
+      die(`${result.errorBlocks} block(s) had errors`, 1);
+    }
+  });
+
+md.command("check <file>")
+  .description("Validate all Datro blocks in a .md file (no rendering)")
+  .option("--json",    "Output results as JSON")
+  .option("--no-fail", "Exit 0 even when blocks have errors")
+  .action((file: string, opts: { json?: boolean; fail?: boolean }) => {
+    if (!fs.existsSync(path.resolve(file))) {
+      die(`File not found: ${file}`);
+    }
+
+    const result = checkMarkdownFile(file, { failOnError: opts.fail !== false });
+
+    if (opts.json) {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.ok ? 0 : 1);
+    }
+
+    console.log(`\x1b[2m${file}\x1b[0m — ${result.totalBlocks} block(s)`);
+    for (const br of result.blocks) {
+      const errors = br.diagnostics.filter(d => d.severity === "error");
+      const warns  = br.diagnostics.filter(d => d.severity === "warn");
+      if (!br.ok) {
+        console.error(`  \x1b[31m✗\x1b[0m block at line ${br.block.startLine + 1} (${errors.length} error(s))`);
+        for (const e of errors) {
+          console.error(`      ${e.code}: ${e.message}`);
+        }
+      } else {
+        console.log(`  \x1b[32m✓\x1b[0m block at line ${br.block.startLine + 1}${warns.length > 0 ? ` (${warns.length} warning(s))` : ""}`);
+      }
+    }
+
+    process.exit(result.ok ? 0 : 1);
   });
 
 // ── Parse ─────────────────────────────────────────────────────────────────────

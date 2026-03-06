@@ -27,6 +27,8 @@
 15. [Style Block](#15-style-block)
 16. [Accessibility Validation](#16-accessibility-validation)
 17. [Extended Metadata](#17-extended-metadata)
+18. [Markdown Embedding](#18-markdown-embedding)
+19. [Diagram Kinds](#19-diagram-kinds)
 
 ---
 
@@ -741,3 +743,162 @@ of the DOT output, making them visible in interactive viewers.
 In the canonical formatter, meta fields are output in this order:
 `id`, `title`, `version`, `description`, `author`, `owner`, `sla`, `criticality`,
 `tags`, `created_at`, then any custom fields alphabetically.
+
+---
+
+## 18. Markdown Embedding
+
+Datro diagrams can be embedded inline inside any Markdown document using a
+fenced code block with one of the following language tags:
+
+```
+datro   dtro   arch   architecture
+```
+
+Tags are case-insensitive.  The magic header (`#!DATRO 1.0`) is **optional**
+inside Markdown — the toolchain injects it automatically when absent.
+
+### 18.1 Fenced Block Syntax
+
+~~~markdown
+```datro id=my-arch title="My Architecture"
+meta {
+  title: "My Architecture"
+}
+node api {
+  label: "API"
+  type: service
+}
+```
+~~~
+
+**Fence meta attributes** (space-separated, after the language tag):
+
+| Attribute | Example | Description |
+|-----------|---------|-------------|
+| `id` | `id=my-arch` | Unique identifier for the block; used as output filename stem |
+| `title` | `title="My Arch"` | Human-readable title (overrides `meta.title` for captions) |
+
+### 18.2 Processing Pipeline
+
+```
+Markdown file
+  └─► extractDatroBlocks()   — locate all datro fenced blocks
+        └─► parse()          — lex + AST → DatroIR
+              └─► validate() — structural + semantic + accessibility
+                    └─► render() → SVG/PNG (when Graphviz available)
+```
+
+### 18.3 CLI — `datro md`
+
+```sh
+# Validate all datro blocks in a markdown file (no rendering):
+datro md check README.md
+
+# Render all datro blocks to SVG in the same directory:
+datro md render README.md
+
+# Render to a specific output directory, PNG format:
+datro md render README.md --out-dir ./assets --format png
+
+# Continue even when blocks have errors (CI: don't fail build):
+datro md render README.md --no-fail
+
+# Machine-readable JSON output from check:
+datro md check README.md --json
+```
+
+Exit code: `0` = all blocks valid (or `--no-fail`), `1` = any error.
+
+### 18.4 Remark Plugin
+
+```ts
+import { unified }     from "unified";
+import remarkParse     from "remark-parse";
+import remarkStringify from "remark-stringify";
+import { remarkDatro } from "datro";
+
+const processor = unified()
+  .use(remarkParse)
+  .use(remarkStringify)
+  .use(remarkDatro, { output: "inline-svg" });
+
+const result = await processor.process(markdownString);
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `output` | `"inline-svg"` | `"inline-svg"` \| `"code"` \| `"skip"` |
+| `failOnError` | `true` | Add vfile message on block errors |
+
+### 18.5 markdown-it Plugin
+
+```ts
+import MarkdownIt        from "markdown-it";
+import { datroMarkdownItPlugin } from "datro";
+
+const md = new MarkdownIt();
+md.use(datroMarkdownItPlugin, { output: "inline-svg" });
+
+const html = md.render(markdownString);
+```
+
+### 18.6 Security Constraints
+
+Markdown embedding inherits all parser security limits (§10).  In addition:
+
+- Import statements (`import "…"`) inside embedded blocks are resolved
+  relative to the Markdown file's directory, not the process CWD.
+- The renderer enforces a 30-second hard timeout per block.
+- Output SVG is well-formed XML; no script tags are emitted.
+
+---
+
+## 19. Diagram Kinds
+
+The `meta.kind` field selects the diagram kind plugin for a given `.dtro` file.
+When absent, the **architecture** kind is assumed.
+
+```datro
+meta {
+  kind: "architecture"
+}
+```
+
+### 19.1 Built-in Kinds
+
+| Kind | `meta.kind` | Supported Formats | Status |
+|------|-------------|-------------------|--------|
+| Architecture | `architecture` | dot, cytoscape, json, svg, png | Stable |
+| Mindmap | `mindmap` | json | Stub (P2) |
+| State Machine | `state` | json | Planned |
+| Sequence | `sequence` | json | Planned |
+| Algorithm | `algorithm` | json | Planned |
+
+### 19.2 Kind Plugin Interface
+
+Third-party kinds can be registered via the SDK:
+
+```ts
+import { registerKind, KindPlugin } from "datro";
+
+const myKind: KindPlugin = {
+  kind: "my-kind",
+  displayName: "My Custom Kind",
+  supportedFormats: ["dot", "json"],
+  validate(ir) { return []; },
+  export(ir, { format }) {
+    if (format === "json") return JSON.stringify(ir);
+    throw new Error(`Unsupported format: ${format}`);
+  },
+};
+
+registerKind(myKind);
+```
+
+### 19.3 Kind Resolution
+
+1. If `meta.kind` is set and the named kind is registered → use that kind's plugin.
+2. If `meta.kind` is absent or the named kind is not registered → fall back to `architecture`.
+3. The fallback ensures all `.dtro` files without a `kind` continue to work
+   exactly as before (backwards-compatible).
