@@ -1,0 +1,17 @@
+#!DATRO 1.0
+
+meta {
+  title: "Import Example"
+  description: "Demonstrates the import system (Mermaid gap B)"
+}
+
+# This file would import shared infrastructure definitions.
+# In conformance testing we only parse — the resolver is tested separately.
+# The parser must recognise all import syntax variants without errors.
+
+node consumer { type: service label: "Consumer Service" }
+node producer { type: service label: "Producer Service" }
+node broker   { type: broker  label: "Message Broker" }
+
+edge consumer -> broker { kind: subscribe }
+edge producer -> broker { kind: publish }

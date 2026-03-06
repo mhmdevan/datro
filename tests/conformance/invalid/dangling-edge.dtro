@@ -1,0 +1,9 @@
+#!DATRO 1.0
+
+node only_node {
+  type: service
+}
+
+edge only_node -> ghost_node {
+  kind: http
+}

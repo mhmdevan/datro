@@ -1,0 +1,194 @@
+#!DATRO 1.0
+
+meta {
+  id: "strangler-fig"
+  title: "Monolith → Microservices (Strangler Fig Pattern)"
+  version: "1.0.0"
+  tags: ["migration", "strangler-fig", "architecture"]
+  description: "Tracks migration progress from monolith to microservices"
+}
+
+group legacy {
+  label: "Legacy Monolith (being strangled)"
+  members: [monolith, monolith_db]
+}
+
+group extracted {
+  label: "Extracted Services"
+  members: [auth_svc, notification_svc, billing_svc]
+}
+
+group planned {
+  label: "Planned Extraction (not yet done)"
+  members: [search_svc, reporting_svc]
+}
+
+group infrastructure {
+  label: "Shared Infrastructure"
+  members: [api_gateway_new, event_bus, shared_redis]
+}
+
+node client_app {
+  label: "Client Apps"
+  type: client
+}
+
+node api_gateway_new {
+  label: "New API Gateway"
+  type: gateway
+  attrs {
+    tech: "nginx"
+  }
+}
+
+node monolith {
+  label: "Rails Monolith"
+  type: service
+  attrs {
+    tech: "rails"
+    deprecated: true
+    description: "Being gradually replaced"
+  }
+}
+
+node monolith_db {
+  label: "Monolith DB"
+  type: database
+  attrs {
+    tech: "mysql"
+    deprecated: true
+  }
+}
+
+node auth_svc {
+  label: "Auth Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "identity-team"
+  }
+}
+
+node notification_svc {
+  label: "Notification Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "platform-team"
+  }
+}
+
+node billing_svc {
+  label: "Billing Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "billing-team"
+  }
+}
+
+node search_svc {
+  label: "Search Service (planned)"
+  type: service
+  attrs {
+    internal: true
+    description: "Q3 2026 — elastic-based search extraction"
+  }
+}
+
+node reporting_svc {
+  label: "Reporting Service (planned)"
+  type: service
+  attrs {
+    internal: true
+  }
+}
+
+node event_bus {
+  label: "Event Bus"
+  type: broker
+  attrs {
+    tech: "kafka"
+  }
+}
+
+node shared_redis {
+  label: "Shared Redis"
+  type: cache
+  attrs {
+    tech: "redis"
+  }
+}
+
+node smtp_external {
+  label: "SMTP"
+  type: external
+}
+
+edge client_app -> api_gateway_new {
+  kind: http
+}
+
+edge api_gateway_new -> auth_svc {
+  kind: http
+  label: "auth routes"
+}
+
+edge api_gateway_new -> billing_svc {
+  kind: http
+  label: "billing routes"
+}
+
+edge api_gateway_new -> monolith {
+  kind: http
+  label: "all other routes (legacy)"
+}
+
+edge monolith -> monolith_db {
+  kind: query
+}
+
+edge monolith -> event_bus {
+  kind: publish
+  label: "domain events"
+  async: true
+}
+
+edge auth_svc -> event_bus {
+  kind: publish
+  label: "user.registered"
+  async: true
+}
+
+edge event_bus -> notification_svc {
+  kind: subscribe
+  async: true
+}
+
+edge notification_svc -> smtp_external {
+  kind: http
+}
+
+edge billing_svc -> shared_redis {
+  kind: read
+  label: "rate limit check"
+}
+
+edge auth_svc -> shared_redis {
+  kind: write
+  label: "token blacklist"
+}
+
+constraint {
+  id: "no-db-direct-to-external"
+  rule: "database !-> external"
+  message: "Databases must not connect to external services directly"
+  severity: error
+}
+
+constraint {
+  id: "no-legacy-to-new-services"
+  rule: "database !-> service"
+  message: "Monolith DB should only be accessed by the monolith"
+  severity: warn
+}

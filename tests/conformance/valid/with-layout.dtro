@@ -1,0 +1,29 @@
+#!DATRO 1.0
+
+meta {
+  title: "Layout Controlled Diagram"
+  description: "Tests the layout block (Mermaid gap G)"
+}
+
+node frontend { type: web      label: "Frontend" }
+node backend  { type: service  label: "Backend API" }
+node cache    { type: cache    label: "Redis Cache" }
+node database { type: database label: "PostgreSQL" }
+
+group data_tier {
+  label: "Data Tier"
+  members: [cache, database]
+}
+
+edge frontend -> backend  {}
+edge backend  -> cache    { kind: read }
+edge backend  -> database { kind: query }
+
+layout {
+  direction: LR
+  algo: dagre
+  node_sep: 50
+  rank_sep: 100
+  margin: 20
+  cluster_padding: 15
+}

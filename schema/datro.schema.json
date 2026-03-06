@@ -1,0 +1,249 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://datro.dev/schema/1.0/datro.schema.json",
+  "title": "Datro IR Schema",
+  "description": "JSON Schema for the Datro Intermediate Representation (IR). Addresses Mermaid gap C — no industrial-grade schema.",
+  "type": "object",
+  "required": ["specVersion", "nodes", "edges", "groups", "constraints", "imports"],
+  "additionalProperties": false,
+
+  "definitions": {
+    "attrValue": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/attrValue" }
+        }
+      ]
+    },
+
+    "attrMap": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/attrValue" }
+    },
+
+    "location": {
+      "type": "object",
+      "required": ["line", "col", "offset"],
+      "properties": {
+        "line":   { "type": "integer", "minimum": 1 },
+        "col":    { "type": "integer", "minimum": 1 },
+        "offset": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "span": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/definitions/location" },
+        "end":   { "$ref": "#/definitions/location" }
+      }
+    },
+
+    "nodeType": {
+      "type": "string",
+      "enum": [
+        "service","database","queue","cache","gateway",
+        "user","actor","system","external","process",
+        "storage","function","broker","scheduler",
+        "load_balancer","cdn","dns","firewall",
+        "client","mobile","web","iot","unknown"
+      ]
+    },
+
+    "edgeKind": {
+      "type": "string",
+      "enum": [
+        "http","grpc","graphql","websocket","tcp","udp",
+        "query","event","publish","subscribe","stream",
+        "call","read","write","deploys","monitors",
+        "depends","extends","implements","triggers","unknown"
+      ]
+    },
+
+    "edgeDirection": {
+      "type": "string",
+      "enum": ["->", "<->", "--"]
+    },
+
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id":          { "type": "string", "maxLength": 128 },
+        "title":       { "type": "string", "maxLength": 256 },
+        "version":     { "type": "string", "pattern": "^\\d+\\.\\d+(\\.\\d+)?.*$" },
+        "description": { "type": "string", "maxLength": 4096 },
+        "author":      { "type": "string", "maxLength": 256 },
+        "owner":       { "type": "string", "maxLength": 256 },
+        "sla":         { "type": "string", "maxLength": 64 },
+        "criticality": { "type": "string", "maxLength": 64 },
+        "tags":        { "type": "array", "items": { "type": "string" } },
+        "createdAt":   { "type": "string" },
+        "attrs":       { "$ref": "#/definitions/attrMap" },
+        "span":        { "$ref": "#/definitions/span" }
+      },
+      "required": ["attrs"]
+    },
+
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "type", "attrs"],
+      "properties": {
+        "id":    { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 256 },
+        "type":  { "$ref": "#/definitions/nodeType" },
+        "group": { "type": "string" },
+        "attrs": { "$ref": "#/definitions/attrMap" },
+        "span":  { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "direction", "kind", "weight", "async", "attrs"],
+      "properties": {
+        "from":      { "type": "string" },
+        "to":        { "type": "string" },
+        "direction": { "$ref": "#/definitions/edgeDirection" },
+        "kind":      { "$ref": "#/definitions/edgeKind" },
+        "label":     { "type": "string" },
+        "weight":    { "type": "number", "minimum": 0 },
+        "async":     { "type": "boolean" },
+        "attrs":     { "$ref": "#/definitions/attrMap" },
+        "span":      { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "members", "attrs"],
+      "properties": {
+        "id":      { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label":   { "type": "string" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "attrs":   { "$ref": "#/definitions/attrMap" },
+        "span":    { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "severity", "attrs"],
+      "properties": {
+        "id":       { "type": "string" },
+        "rule":     { "type": "string", "minLength": 1 },
+        "message":  { "type": "string" },
+        "severity": { "type": "string", "enum": ["error", "warn"] },
+        "attrs":    { "$ref": "#/definitions/attrMap" },
+        "span":     { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path":   { "type": "string", "minLength": 1 },
+        "alias":  { "type": "string" },
+        "expose": { "type": "array", "items": { "type": "string" } },
+        "span":   { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "direction":      { "type": "string", "enum": ["LR","RL","TB","BT"] },
+        "algo":           { "type": "string", "enum": ["dagre","dot","elk","force","none"] },
+        "nodeSep":        { "type": "number", "minimum": 0 },
+        "rankSep":        { "type": "number", "minimum": 0 },
+        "margin":         { "type": "number", "minimum": 0 },
+        "clusterPadding": { "type": "number", "minimum": 0 },
+        "span":           { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["palette"],
+      "properties": {
+        "name":    { "type": "string" },
+        "palette": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+          }
+        },
+        "typography": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fontFamily":      { "type": "string" },
+            "nodeFontSize":    { "type": "number", "minimum": 6 },
+            "edgeFontSize":    { "type": "number", "minimum": 6 },
+            "labelFontWeight": { "type": "string" }
+          }
+        },
+        "accessibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minContrast":    { "type": "string", "enum": ["AA","AAA","none"] },
+            "maxLabelLength": { "type": "integer", "minimum": 10 }
+          }
+        },
+        "span": { "$ref": "#/definitions/span" }
+      }
+    },
+
+    "styleProperties": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "number" },
+          { "type": "boolean" }
+        ]
+      }
+    },
+
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "byType":     { "type": "object", "additionalProperties": { "$ref": "#/definitions/styleProperties" } },
+        "byId":       { "type": "object", "additionalProperties": { "$ref": "#/definitions/styleProperties" } },
+        "byEdgeKind": { "type": "object", "additionalProperties": { "$ref": "#/definitions/styleProperties" } },
+        "byEdgeAttr": { "type": "object", "additionalProperties": { "$ref": "#/definitions/styleProperties" } },
+        "span":       { "$ref": "#/definitions/span" }
+      }
+    }
+  },
+
+  "properties": {
+    "specVersion": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+    "meta":        { "$ref": "#/definitions/meta" },
+    "nodes":       { "type": "array", "items": { "$ref": "#/definitions/node" } },
+    "edges":       { "type": "array", "items": { "$ref": "#/definitions/edge" } },
+    "groups":      { "type": "array", "items": { "$ref": "#/definitions/group" } },
+    "constraints": { "type": "array", "items": { "$ref": "#/definitions/constraint" } },
+    "imports":     { "type": "array", "items": { "$ref": "#/definitions/import" } },
+    "layout":      { "$ref": "#/definitions/layout" },
+    "theme":       { "$ref": "#/definitions/theme" },
+    "style":       { "$ref": "#/definitions/style" }
+  }
+}

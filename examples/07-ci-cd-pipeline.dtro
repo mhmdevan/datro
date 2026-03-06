@@ -1,0 +1,150 @@
+#!DATRO 1.0
+
+meta {
+  id: "cicd-pipeline"
+  title: "CI/CD Deployment Pipeline"
+  version: "1.0.0"
+  tags: ["devops", "cicd", "deployment"]
+}
+
+group source {
+  label: "Source Control"
+  members: [github_repo]
+}
+
+group ci {
+  label: "CI Stage"
+  members: [lint_job, test_job, build_job, security_scan]
+}
+
+group registry {
+  label: "Artifact Registry"
+  members: [docker_registry, npm_registry]
+}
+
+group cd {
+  label: "CD / Deploy Stage"
+  members: [deploy_staging, smoke_tests, deploy_prod]
+}
+
+group environments {
+  label: "Runtime Environments"
+  members: [staging_env, prod_env]
+}
+
+node github_repo {
+  label: "GitHub Repository"
+  type: system
+  attrs {
+    tech: "github"
+  }
+}
+
+node lint_job {
+  label: "Lint & Type-check"
+  type: process
+}
+
+node test_job {
+  label: "Unit + Integration Tests"
+  type: process
+}
+
+node build_job {
+  label: "Docker Build"
+  type: process
+}
+
+node security_scan {
+  label: "Security Scan"
+  type: process
+  attrs {
+    tech: "trivy"
+  }
+}
+
+node docker_registry {
+  label: "Container Registry"
+  type: storage
+  attrs {
+    tech: "ghcr.io"
+  }
+}
+
+node npm_registry {
+  label: "NPM Registry"
+  type: storage
+}
+
+node deploy_staging {
+  label: "Deploy → Staging"
+  type: process
+}
+
+node smoke_tests {
+  label: "Smoke Tests"
+  type: process
+}
+
+node deploy_prod {
+  label: "Deploy → Production"
+  type: process
+}
+
+node staging_env {
+  label: "Staging Environment"
+  type: system
+}
+
+node prod_env {
+  label: "Production Environment"
+  type: system
+}
+
+edge github_repo -> lint_job {
+  kind: triggers
+  label: "on push"
+}
+
+edge github_repo -> test_job {
+  kind: triggers
+}
+
+edge github_repo -> build_job {
+  kind: triggers
+}
+
+edge github_repo -> security_scan {
+  kind: triggers
+}
+
+edge build_job -> docker_registry {
+  kind: write
+  label: "push image"
+}
+
+edge deploy_staging -> docker_registry {
+  kind: read
+  label: "pull image"
+}
+
+edge deploy_staging -> staging_env {
+  kind: deploys
+}
+
+edge staging_env -> smoke_tests {
+  kind: triggers
+}
+
+edge smoke_tests -> deploy_prod {
+  kind: triggers
+  label: "on pass"
+}
+
+edge deploy_prod -> docker_registry {
+  kind: read
+}
+
+edge deploy_prod -> prod_env {
+  kind: deploys
+}

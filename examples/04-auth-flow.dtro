@@ -1,0 +1,96 @@
+#!DATRO 1.0
+
+meta {
+  id: "auth-flow"
+  title: "JWT Authentication Flow"
+  version: "1.0.0"
+  tags: ["auth", "security", "jwt"]
+}
+
+node client {
+  label: "Client App"
+  type: web
+}
+
+node api_gateway {
+  label: "API Gateway"
+  type: gateway
+}
+
+node auth_service {
+  label: "Auth Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+  }
+}
+
+node user_db {
+  label: "Users DB"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node redis_session {
+  label: "Token Blacklist"
+  type: cache
+  attrs {
+    tech: "redis"
+  }
+}
+
+node email_service {
+  label: "Email Service"
+  type: service
+}
+
+node smtp {
+  label: "SMTP Provider"
+  type: external
+}
+
+edge client -> api_gateway {
+  kind: http
+  label: "POST /auth/login"
+}
+
+edge api_gateway -> auth_service {
+  kind: http
+  label: "forward request"
+}
+
+edge auth_service -> user_db {
+  kind: query
+  label: "verify credentials"
+}
+
+edge auth_service -> redis_session {
+  kind: write
+  label: "store refresh token"
+}
+
+edge auth_service -> email_service {
+  kind: call
+  label: "send verification email"
+  async: true
+}
+
+edge email_service -> smtp {
+  kind: http
+}
+
+constraint {
+  id: "no-db-to-external"
+  rule: "database !-> external"
+  message: "DBs cannot call external services"
+  severity: error
+}
+
+constraint {
+  id: "no-cache-to-external"
+  rule: "cache !-> external"
+  message: "Cache must stay internal"
+  severity: error
+}

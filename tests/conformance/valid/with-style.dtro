@@ -1,0 +1,56 @@
+#!DATRO 1.0
+
+meta {
+  title: "Styled Architecture Diagram"
+  description: "Tests the style block (Mermaid gap M)"
+}
+
+node api     { type: gateway  label: "API Gateway" }
+node auth    { type: service  label: "Auth Service" }
+node legacy  { type: external label: "Legacy System" }
+node db      { type: database label: "Primary DB" }
+node replica { type: database label: "Read Replica" }
+
+edge api  -> auth   {}
+edge auth -> db     { kind: query }
+edge auth -> legacy { kind: http async: true }
+edge db   -- replica { kind: stream }
+
+style {
+  by_type {
+    database {
+      stroke: "#CC8800"
+      stroke_width: 2
+    }
+    external {
+      fill: "#E0E0E0"
+      border_style: dashed
+    }
+    gateway {
+      stroke: "#CC0000"
+      stroke_width: 3
+    }
+  }
+  by_id {
+    api {
+      fill: "#FFE0E0"
+    }
+    replica {
+      border_style: dashed
+    }
+  }
+  by_edge_kind {
+    query {
+      color: "#E07030"
+      width: 2
+    }
+    stream {
+      color: "#7030E0"
+    }
+  }
+  by_edge_attr {
+    async {
+      dash: true
+    }
+  }
+}

@@ -1,0 +1,223 @@
+#!DATRO 1.0
+
+meta {
+  id: "news-data-pipeline"
+  title: "News Aggregation & LLM Pipeline"
+  version: "1.0.0"
+  tags: ["data-pipeline", "ml", "kafka"]
+}
+
+group ingestion {
+  label: "Ingestion Layer"
+  members: [crawler, rss_fetcher, scraper]
+}
+
+group processing {
+  label: "Processing Layer"
+  members: [nlp_worker, llm_worker, dedup_service]
+}
+
+group storage {
+  label: "Storage Layer"
+  members: [raw_store, processed_store, vector_store, pg_main]
+}
+
+group delivery {
+  label: "Delivery Layer"
+  members: [api_server, newsletter_worker]
+}
+
+node crawler {
+  label: "Web Crawler"
+  type: process
+  attrs {
+    tech: "python"
+    schedule: "every 4h"
+  }
+}
+
+node rss_fetcher {
+  label: "RSS Fetcher"
+  type: process
+  attrs {
+    tech: "python"
+  }
+}
+
+node scraper {
+  label: "Site Scraper"
+  type: process
+  attrs {
+    tech: "playwright"
+  }
+}
+
+node kafka {
+  label: "Kafka"
+  type: broker
+  attrs {
+    tech: "apache-kafka"
+  }
+}
+
+node nlp_worker {
+  label: "NLP Worker"
+  type: process
+  attrs {
+    tech: "python/spacy"
+  }
+}
+
+node llm_worker {
+  label: "LLM Article Generator"
+  type: process
+  attrs {
+    tech: "python/openai"
+  }
+}
+
+node dedup_service {
+  label: "Deduplication Service"
+  type: process
+}
+
+node raw_store {
+  label: "Raw Articles Store"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node processed_store {
+  label: "Processed Articles"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node vector_store {
+  label: "Vector Store"
+  type: database
+  attrs {
+    tech: "qdrant"
+  }
+}
+
+node pg_main {
+  label: "Main DB"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node api_server {
+  label: "News API"
+  type: service
+  attrs {
+    tech: "nestjs"
+  }
+}
+
+node newsletter_worker {
+  label: "Newsletter Worker"
+  type: process
+}
+
+node openai_api {
+  label: "OpenAI API"
+  type: external
+}
+
+edge crawler -> kafka {
+  kind: publish
+  label: "raw.article"
+  async: true
+}
+
+edge rss_fetcher -> kafka {
+  kind: publish
+  label: "raw.article"
+  async: true
+}
+
+edge scraper -> kafka {
+  kind: publish
+  label: "raw.article"
+  async: true
+}
+
+edge kafka -> nlp_worker {
+  kind: subscribe
+  async: true
+}
+
+edge kafka -> dedup_service {
+  kind: subscribe
+  async: true
+}
+
+edge nlp_worker -> raw_store {
+  kind: write
+}
+
+edge nlp_worker -> kafka {
+  kind: publish
+  label: "nlp.scored"
+  async: true
+}
+
+edge dedup_service -> raw_store {
+  kind: query
+}
+
+edge kafka -> llm_worker {
+  kind: subscribe
+  label: "nlp.scored"
+  async: true
+}
+
+edge llm_worker -> openai_api {
+  kind: http
+  label: "generate article"
+}
+
+edge llm_worker -> processed_store {
+  kind: write
+}
+
+edge llm_worker -> vector_store {
+  kind: write
+  label: "embed + store"
+}
+
+edge api_server -> processed_store {
+  kind: query
+}
+
+edge api_server -> vector_store {
+  kind: query
+  label: "semantic search"
+}
+
+edge api_server -> pg_main {
+  kind: query
+}
+
+edge newsletter_worker -> processed_store {
+  kind: query
+}
+
+edge newsletter_worker -> pg_main {
+  kind: query
+  label: "subscriber list"
+}
+
+constraint {
+  id: "no-db-to-external"
+  rule: "database !-> external"
+  message: "Databases must not connect to external services"
+  severity: error
+}

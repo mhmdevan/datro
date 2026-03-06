@@ -1,0 +1,62 @@
+#!DATRO 1.0
+
+meta {
+  id: "full-featured"
+  title: "Full Featured Test"
+  version: "1.0.0"
+  tags: ["test", "conformance"]
+  author: "Datro Test Suite"
+}
+
+group g1 {
+  label: "Group One"
+  members: [svc_a, db_a]
+}
+
+node svc_a {
+  label: "Service A"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "team-a"
+    deprecated: false
+  }
+}
+
+node db_a {
+  label: "Database A"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node ext_b {
+  label: "External B"
+  type: external
+}
+
+edge svc_a -> db_a {
+  kind: query
+  label: "fetch users"
+  weight: 2.5
+  async: false
+}
+
+edge svc_a -> ext_b {
+  kind: http
+  label: "call API"
+  async: true
+}
+
+edge db_a <-> svc_a {
+  kind: stream
+  label: "CDC stream"
+}
+
+constraint {
+  id: "no-db-to-external"
+  rule: "database !-> external"
+  message: "DBs must not call external"
+  severity: error
+}

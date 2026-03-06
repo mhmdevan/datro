@@ -1,0 +1,203 @@
+#!DATRO 1.0
+
+meta {
+  id: "cloud-infra"
+  title: "AWS Cloud Infrastructure"
+  version: "1.0.0"
+  tags: ["aws", "infrastructure", "cloud"]
+}
+
+group public_zone {
+  label: "Public Zone"
+  members: [route53, cloudfront, waf, alb]
+}
+
+group app_zone {
+  label: "Application Zone (Private Subnet)"
+  members: [ecs_api, ecs_worker, ecs_crawler]
+}
+
+group data_zone {
+  label: "Data Zone (Isolated Subnet)"
+  members: [rds_postgres, elasticache_redis, msk_kafka, s3_storage]
+}
+
+group monitoring {
+  label: "Observability"
+  members: [cloudwatch, xray, grafana]
+}
+
+node route53 {
+  label: "Route 53"
+  type: dns
+  attrs {
+    tech: "aws-route53"
+  }
+}
+
+node cloudfront {
+  label: "CloudFront CDN"
+  type: cdn
+  attrs {
+    tech: "aws-cloudfront"
+  }
+}
+
+node waf {
+  label: "WAF"
+  type: firewall
+  attrs {
+    tech: "aws-waf"
+  }
+}
+
+node alb {
+  label: "Application Load Balancer"
+  type: load_balancer
+  attrs {
+    tech: "aws-alb"
+  }
+}
+
+node ecs_api {
+  label: "API Service (ECS)"
+  type: service
+  attrs {
+    tech: "nestjs/docker"
+  }
+}
+
+node ecs_worker {
+  label: "Background Workers (ECS)"
+  type: process
+}
+
+node ecs_crawler {
+  label: "Crawler (ECS)"
+  type: process
+  attrs {
+    tech: "python/docker"
+  }
+}
+
+node rds_postgres {
+  label: "RDS PostgreSQL"
+  type: database
+  attrs {
+    tech: "postgres"
+    tier: "data"
+  }
+}
+
+node elasticache_redis {
+  label: "ElastiCache Redis"
+  type: cache
+  attrs {
+    tech: "redis"
+  }
+}
+
+node msk_kafka {
+  label: "MSK Kafka"
+  type: broker
+  attrs {
+    tech: "kafka"
+  }
+}
+
+node s3_storage {
+  label: "S3 Object Storage"
+  type: storage
+  attrs {
+    tech: "aws-s3"
+  }
+}
+
+node cloudwatch {
+  label: "CloudWatch"
+  type: system
+  attrs {
+    tech: "aws-cloudwatch"
+  }
+}
+
+node xray {
+  label: "AWS X-Ray"
+  type: system
+}
+
+node grafana {
+  label: "Grafana"
+  type: system
+}
+
+edge route53 -> cloudfront {
+  kind: depends
+}
+
+edge cloudfront -> waf {
+  kind: depends
+}
+
+edge waf -> alb {
+  kind: tcp
+}
+
+edge alb -> ecs_api {
+  kind: http
+}
+
+edge ecs_api -> rds_postgres {
+  kind: query
+}
+
+edge ecs_api -> elasticache_redis {
+  kind: read
+}
+
+edge ecs_api -> msk_kafka {
+  kind: publish
+  async: true
+}
+
+edge ecs_api -> s3_storage {
+  kind: write
+  label: "file uploads"
+}
+
+edge msk_kafka -> ecs_worker {
+  kind: subscribe
+  async: true
+}
+
+edge ecs_crawler -> rds_postgres {
+  kind: write
+}
+
+edge ecs_crawler -> s3_storage {
+  kind: write
+  label: "raw html archives"
+}
+
+edge ecs_api -> cloudwatch {
+  kind: monitors
+}
+
+edge ecs_worker -> cloudwatch {
+  kind: monitors
+}
+
+edge cloudwatch -> grafana {
+  kind: stream
+}
+
+edge ecs_api -> xray {
+  kind: monitors
+}
+
+constraint {
+  id: "data-zone-isolation"
+  rule: "database !-> external"
+  message: "Databases must not connect to external services"
+  severity: error
+}

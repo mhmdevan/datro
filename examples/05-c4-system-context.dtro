@@ -1,0 +1,157 @@
+#!DATRO 1.0
+
+meta {
+  id: "datronis-context"
+  title: "Datronis Platform — System Context (C4 Level 1)"
+  version: "1.0.0"
+  tags: ["c4", "context", "saas"]
+}
+
+group actors {
+  label: "Human Actors"
+  members: [job_seeker, employer, admin]
+}
+
+group datronis {
+  label: "Datronis Platform"
+  members: [web_app, backend_api, crawler, chat_service]
+}
+
+group third_party {
+  label: "Third-Party Systems"
+  members: [stripe, openai, smtp, linkedin_jobs, telegram_bot]
+}
+
+node job_seeker {
+  label: "Job Seeker"
+  type: user
+  attrs {
+    description: "Searches for remote jobs, saves searches, applies"
+  }
+}
+
+node employer {
+  label: "Employer"
+  type: user
+  attrs {
+    description: "Posts jobs, reviews applications"
+  }
+}
+
+node admin {
+  label: "Platform Admin"
+  type: user
+}
+
+node web_app {
+  label: "Next.js Web App"
+  type: web
+  attrs {
+    tech: "nextjs"
+    url: "https://datronis.com"
+  }
+}
+
+node backend_api {
+  label: "NestJS API"
+  type: service
+  attrs {
+    tech: "nestjs"
+  }
+}
+
+node crawler {
+  label: "Job Crawler"
+  type: process
+  attrs {
+    tech: "python"
+  }
+}
+
+node chat_service {
+  label: "LLM Chat Service"
+  type: service
+  attrs {
+    tech: "fastapi"
+  }
+}
+
+node stripe {
+  label: "Stripe"
+  type: external
+}
+
+node openai {
+  label: "OpenAI"
+  type: external
+}
+
+node smtp {
+  label: "Email (SMTP)"
+  type: external
+}
+
+node linkedin_jobs {
+  label: "LinkedIn Jobs"
+  type: external
+}
+
+node telegram_bot {
+  label: "Telegram Bot API"
+  type: external
+}
+
+edge job_seeker -> web_app {
+  kind: http
+  label: "browse, apply, chat"
+}
+
+edge employer -> web_app {
+  kind: http
+  label: "post jobs, review apps"
+}
+
+edge admin -> web_app {
+  kind: http
+  label: "admin panel"
+}
+
+edge web_app -> backend_api {
+  kind: http
+}
+
+edge web_app -> chat_service {
+  kind: websocket
+  label: "AI chat"
+}
+
+edge backend_api -> stripe {
+  kind: http
+  label: "billing"
+}
+
+edge backend_api -> smtp {
+  kind: http
+  label: "transactional email"
+}
+
+edge crawler -> linkedin_jobs {
+  kind: http
+  label: "scrape listings"
+}
+
+edge chat_service -> openai {
+  kind: http
+  label: "LLM inference"
+}
+
+edge chat_service -> telegram_bot {
+  kind: http
+  label: "post news digest"
+  async: true
+}
+
+edge crawler -> backend_api {
+  kind: http
+  label: "sync jobs"
+}

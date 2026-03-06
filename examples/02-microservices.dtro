@@ -1,0 +1,260 @@
+#!DATRO 1.0
+
+meta {
+  id: "ecommerce-backend"
+  title: "E-Commerce Microservices Architecture"
+  version: "2.1.0"
+  tags: ["microservices", "ecommerce", "backend"]
+  author: "Platform Team"
+}
+
+# ── Groups ──────────────────────────────────────────────
+
+group edge_layer {
+  label: "Edge Layer"
+  members: [api_gateway, cdn]
+}
+
+group services {
+  label: "Application Services"
+  members: [order_service, user_service, product_service, payment_service, notification_service]
+}
+
+group data_layer {
+  label: "Data Layer"
+  members: [orders_db, users_db, products_db, payments_db, redis_cache, event_bus]
+}
+
+group external {
+  label: "External Services"
+  members: [stripe, sendgrid, sms_provider]
+}
+
+# ── Nodes ────────────────────────────────────────────────
+
+node cdn {
+  label: "CDN"
+  type: cdn
+  attrs {
+    tech: "cloudflare"
+    tier: "edge"
+  }
+}
+
+node api_gateway {
+  label: "API Gateway"
+  type: gateway
+  attrs {
+    tech: "nginx"
+    tier: "edge"
+    sla: "99.99%"
+  }
+}
+
+node order_service {
+  label: "Order Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "orders-team"
+  }
+}
+
+node user_service {
+  label: "User Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "identity-team"
+  }
+}
+
+node product_service {
+  label: "Product Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "catalog-team"
+  }
+}
+
+node payment_service {
+  label: "Payment Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "payments-team"
+    sla: "99.95%"
+  }
+}
+
+node notification_service {
+  label: "Notification Service"
+  type: service
+  attrs {
+    tech: "nestjs"
+    owner: "platform-team"
+  }
+}
+
+node orders_db {
+  label: "Orders DB"
+  type: database
+  attrs {
+    tech: "postgres"
+    tier: "data"
+  }
+}
+
+node users_db {
+  label: "Users DB"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node products_db {
+  label: "Products DB"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node payments_db {
+  label: "Payments DB"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node redis_cache {
+  label: "Redis Cache"
+  type: cache
+  attrs {
+    tech: "redis"
+  }
+}
+
+node event_bus {
+  label: "Event Bus"
+  type: broker
+  attrs {
+    tech: "rabbitmq"
+  }
+}
+
+node stripe {
+  label: "Stripe"
+  type: external
+  attrs {
+    url: "https://stripe.com"
+  }
+}
+
+node sendgrid {
+  label: "SendGrid"
+  type: external
+}
+
+node sms_provider {
+  label: "Twilio SMS"
+  type: external
+}
+
+# ── Edges ────────────────────────────────────────────────
+
+edge cdn -> api_gateway {
+  kind: http
+}
+
+edge api_gateway -> order_service {
+  kind: http
+  label: "POST /orders"
+}
+
+edge api_gateway -> user_service {
+  kind: http
+  label: "GET /users"
+}
+
+edge api_gateway -> product_service {
+  kind: http
+  label: "GET /products"
+}
+
+edge api_gateway -> payment_service {
+  kind: http
+  label: "POST /payments"
+}
+
+edge order_service -> orders_db {
+  kind: query
+}
+
+edge order_service -> redis_cache {
+  kind: read
+  label: "session cache"
+}
+
+edge order_service -> event_bus {
+  kind: publish
+  label: "order.created"
+  async: true
+}
+
+edge user_service -> users_db {
+  kind: query
+}
+
+edge product_service -> products_db {
+  kind: query
+}
+
+edge payment_service -> payments_db {
+  kind: query
+}
+
+edge payment_service -> stripe {
+  kind: http
+  label: "charge API"
+}
+
+edge payment_service -> event_bus {
+  kind: publish
+  label: "payment.completed"
+  async: true
+}
+
+edge event_bus -> notification_service {
+  kind: subscribe
+  async: true
+}
+
+edge notification_service -> sendgrid {
+  kind: http
+  label: "send email"
+}
+
+edge notification_service -> sms_provider {
+  kind: http
+  label: "send SMS"
+}
+
+# ── Constraints ──────────────────────────────────────────
+
+constraint {
+  id: "no-db-to-external"
+  rule: "database !-> external"
+  message: "Databases must not connect directly to external services"
+  severity: error
+}
+
+constraint {
+  id: "no-cache-to-external"
+  rule: "cache !-> external"
+  message: "Cache must not connect directly to external services"
+  severity: error
+}

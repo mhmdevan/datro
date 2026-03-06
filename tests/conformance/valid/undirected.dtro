@@ -1,0 +1,14 @@
+#!DATRO 1.0
+
+node peer_a {
+  type: service
+}
+
+node peer_b {
+  type: service
+}
+
+edge peer_a -- peer_b {
+  kind: tcp
+  label: "p2p link"
+}

@@ -1,0 +1,15 @@
+#!DATRO 1.0
+
+node a {
+  label: "Node A"
+  type: service
+}
+
+node b {
+  label: "Node B"
+  type: database
+}
+
+edge a -> b {
+  kind: query
+}

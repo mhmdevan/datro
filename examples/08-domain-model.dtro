@@ -1,0 +1,184 @@
+#!DATRO 1.0
+
+meta {
+  id: "job-platform-domain"
+  title: "Job Platform Domain Model"
+  version: "1.0.0"
+  tags: ["domain", "ddd", "bounded-context"]
+}
+
+group identity_context {
+  label: "Identity Context"
+  members: [user, role, permission]
+}
+
+group jobs_context {
+  label: "Jobs Context"
+  members: [job, company, job_application, saved_job, saved_search]
+}
+
+group billing_context {
+  label: "Billing Context"
+  members: [subscription, plan, payment, invoice]
+}
+
+group social_context {
+  label: "Social Context"
+  members: [referral, badge, notification]
+}
+
+node user {
+  label: "User"
+  type: system
+  attrs {
+    description: "Platform user (job seeker or employer)"
+  }
+}
+
+node role {
+  label: "Role"
+  type: system
+}
+
+node permission {
+  label: "Permission"
+  type: system
+}
+
+node job {
+  label: "Job Listing"
+  type: system
+  attrs {
+    description: "Remote job listing, may be crawler-sourced"
+  }
+}
+
+node company {
+  label: "Company"
+  type: system
+}
+
+node job_application {
+  label: "Job Application"
+  type: system
+}
+
+node saved_job {
+  label: "Saved Job"
+  type: system
+}
+
+node saved_search {
+  label: "Saved Search"
+  type: system
+  attrs {
+    description: "Includes alert frequency settings"
+  }
+}
+
+node subscription {
+  label: "Subscription"
+  type: system
+}
+
+node plan {
+  label: "Plan"
+  type: system
+}
+
+node payment {
+  label: "Payment"
+  type: system
+}
+
+node invoice {
+  label: "Invoice"
+  type: system
+}
+
+node referral {
+  label: "Referral"
+  type: system
+}
+
+node badge {
+  label: "Badge"
+  type: system
+}
+
+node notification {
+  label: "Notification"
+  type: system
+}
+
+edge user -> role {
+  kind: depends
+  label: "has role"
+}
+
+edge role -> permission {
+  kind: depends
+  label: "grants"
+}
+
+edge user -> job_application {
+  kind: depends
+  label: "submits"
+}
+
+edge job_application -> job {
+  kind: depends
+  label: "applies to"
+}
+
+edge user -> saved_job {
+  kind: depends
+  label: "saves"
+}
+
+edge saved_job -> job {
+  kind: depends
+}
+
+edge user -> saved_search {
+  kind: depends
+  label: "creates"
+}
+
+edge user -> subscription {
+  kind: depends
+  label: "holds"
+}
+
+edge subscription -> plan {
+  kind: depends
+}
+
+edge subscription -> payment {
+  kind: depends
+}
+
+edge payment -> invoice {
+  kind: depends
+  label: "generates"
+}
+
+edge user -> referral {
+  kind: depends
+  label: "refers"
+}
+
+edge referral -> badge {
+  kind: depends
+  label: "earns"
+}
+
+edge user -> notification {
+  kind: depends
+  label: "receives"
+}
+
+edge job -> company {
+  kind: depends
+  label: "posted by"
+}

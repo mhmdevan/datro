@@ -1,0 +1,14 @@
+#!DATRO 1.0
+
+node n1 { type: service }
+node n2 { type: service }
+
+group my_group {
+  label: "First"
+  members: [n1]
+}
+
+group my_group {
+  label: "Second"
+  members: [n2]
+}

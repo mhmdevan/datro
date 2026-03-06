@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220" viewBox="0 0 1200 220">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0d1117"/>
+      <stop offset="100%" style="stop-color:#161b22"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#58a6ff"/>
+      <stop offset="50%" style="stop-color:#bc8cff"/>
+      <stop offset="100%" style="stop-color:#f78166"/>
+    </linearGradient>
+    <linearGradient id="underline" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#58a6ff;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#bc8cff;stop-opacity:0"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="220" fill="url(#bg)" rx="12"/>
+
+  <!-- Border -->
+  <rect width="1200" height="220" fill="none" stroke="#30363d" stroke-width="1" rx="12"/>
+
+  <!-- Decorative grid dots -->
+  <g opacity="0.06">
+    <pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="20" cy="20" r="1.5" fill="#58a6ff"/>
+    </pattern>
+    <rect width="1200" height="220" fill="url(#dots)" rx="12"/>
+  </g>
+
+  <!-- Left accent bar -->
+  <rect x="0" y="0" width="4" height="220" fill="url(#accent)" rx="2"/>
+
+  <!-- Node icons (decorative) -->
+  <g opacity="0.15" transform="translate(980, 30)">
+    <!-- service box -->
+    <rect x="0" y="0" width="50" height="32" rx="4" fill="none" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="25" y="21" text-anchor="middle" fill="#58a6ff" font-family="monospace" font-size="9">service</text>
+    <!-- arrow -->
+    <line x1="55" y1="16" x2="80" y2="16" stroke="#bc8cff" stroke-width="1.5" marker-end="url(#arr)"/>
+    <!-- database cylinder -->
+    <ellipse cx="100" cy="8" rx="18" ry="5" fill="none" stroke="#f78166" stroke-width="1.5"/>
+    <rect x="82" y="8" width="36" height="24" fill="none" stroke="#f78166" stroke-width="1.5"/>
+    <ellipse cx="100" cy="32" rx="18" ry="5" fill="none" stroke="#f78166" stroke-width="1.5"/>
+    <!-- queue -->
+    <polygon points="0,60 50,50 50,70" fill="none" stroke="#bc8cff" stroke-width="1.5"/>
+    <!-- gateway diamond -->
+    <polygon points="90,55 110,65 90,75 70,65" fill="none" stroke="#58a6ff" stroke-width="1.5"/>
+  </g>
+
+  <!-- Main logo text -->
+  <text x="80" y="115" font-family="'SF Mono', 'Fira Code', monospace" font-size="72" font-weight="700"
+        letter-spacing="8" fill="url(#accent)" filter="url(#glow)">DATRO</text>
+
+  <!-- Underline accent -->
+  <rect x="80" y="130" width="320" height="3" fill="url(#underline)" rx="2"/>
+
+  <!-- Tagline -->
+  <text x="80" y="165" font-family="'SF Mono', 'Fira Code', monospace" font-size="16"
+        fill="#8b949e" letter-spacing="1">Architecture-as-code.</text>
+  <text x="295" y="165" font-family="'SF Mono', 'Fira Code', monospace" font-size="16"
+        fill="#58a6ff" letter-spacing="1"> Validated.</text>
+  <text x="420" y="165" font-family="'SF Mono', 'Fira Code', monospace" font-size="16"
+        fill="#8b949e" letter-spacing="1"> Formatted.</text>
+  <text x="580" y="165" font-family="'SF Mono', 'Fira Code', monospace" font-size="16"
+        fill="#bc8cff" letter-spacing="1"> Versioned.</text>
+
+  <!-- File extension badge -->
+  <rect x="80" y="180" width="80" height="26" rx="13" fill="#21262d" stroke="#30363d" stroke-width="1"/>
+  <text x="120" y="198" text-anchor="middle" font-family="'SF Mono', monospace" font-size="12"
+        fill="#58a6ff">.dtro</text>
+
+  <!-- MIT badge -->
+  <rect x="172" y="180" width="66" height="26" rx="13" fill="#21262d" stroke="#30363d" stroke-width="1"/>
+  <text x="205" y="198" text-anchor="middle" font-family="'SF Mono', monospace" font-size="12"
+        fill="#3fb950">MIT</text>
+
+  <!-- TypeScript badge -->
+  <rect x="250" y="180" width="96" height="26" rx="13" fill="#21262d" stroke="#30363d" stroke-width="1"/>
+  <text x="298" y="198" text-anchor="middle" font-family="'SF Mono', monospace" font-size="12"
+        fill="#3b82f6">TypeScript</text>
+
+  <!-- 206 tests badge -->
+  <rect x="358" y="180" width="96" height="26" rx="13" fill="#21262d" stroke="#30363d" stroke-width="1"/>
+  <text x="406" y="198" text-anchor="middle" font-family="'SF Mono', monospace" font-size="12"
+        fill="#3fb950">206 tests</text>
+
+  <!-- Right: version pill -->
+  <rect x="1070" y="92" width="100" height="36" rx="18" fill="#21262d" stroke="#30363d" stroke-width="1"/>
+  <text x="1120" y="116" text-anchor="middle" font-family="'SF Mono', monospace" font-size="14"
+        fill="#e6edf3">v0.1.0</text>
+</svg>

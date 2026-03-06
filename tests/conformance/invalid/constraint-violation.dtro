@@ -1,0 +1,20 @@
+#!DATRO 1.0
+
+node my_db {
+  type: database
+}
+
+node third_party {
+  type: external
+}
+
+edge my_db -> third_party {
+  kind: http
+}
+
+constraint {
+  id: "no-db-to-external"
+  rule: "database !-> external"
+  message: "DBs must not call external services"
+  severity: error
+}

@@ -1,0 +1,21 @@
+#!DATRO 1.0
+
+meta {
+  title: "Unicode Test — 日本語 العربية Ελληνικά"
+  author: "テスト"
+}
+
+node svc_fa {
+  label: "سرویس احراز هویت"
+  type: service
+}
+
+node db_ja {
+  label: "データベース"
+  type: database
+}
+
+edge svc_fa -> db_ja {
+  kind: query
+  label: "پرس و جو"
+}

@@ -1,0 +1,17 @@
+#!DATRO 1.0
+
+# Minimal valid file — just two nodes and one edge
+
+node frontend {
+  label: "Frontend App"
+  type: web
+}
+
+node backend {
+  label: "Backend API"
+  type: service
+}
+
+edge frontend -> backend {
+  kind: http
+}

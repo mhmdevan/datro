@@ -1,0 +1,28 @@
+#!DATRO 1.0
+
+node feature_rich {
+  label: "Feature Rich Node"
+  type: service
+  attrs {
+    tech: "nestjs"
+    tier: "app"
+    owner: "platform"
+    url: "https://example.com"
+    sla: "99.9%"
+    deprecated: false
+    internal: true
+    class: "highlighted"
+    custom_field_a: "value a"
+    custom_field_b: 42
+    custom_field_c: true
+    custom_field_d: null
+    custom_list: ["a", "b", "c"]
+    custom_nested_list: [1, 2, 3]
+  }
+}
+
+node b { type: service }
+
+edge feature_rich -> b {
+  kind: http
+}

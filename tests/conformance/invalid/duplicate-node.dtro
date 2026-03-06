@@ -1,0 +1,9 @@
+#!DATRO 1.0
+
+node svc_a {
+  type: service
+}
+
+node svc_a {
+  type: database
+}

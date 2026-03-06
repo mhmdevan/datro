@@ -1,0 +1,141 @@
+#!DATRO 1.0
+
+meta {
+  id: "order-events"
+  title: "Order Processing Event-Driven Architecture"
+  version: "1.0.0"
+  tags: ["event-driven", "cqrs", "saga"]
+}
+
+group commands {
+  label: "Command Handlers"
+  members: [order_cmd, payment_cmd, inventory_cmd]
+}
+
+group events {
+  label: "Event Store / Bus"
+  members: [event_store, event_bus]
+}
+
+group projections {
+  label: "Read Models / Projections"
+  members: [order_query, inventory_query]
+}
+
+node api {
+  label: "Orders API"
+  type: gateway
+}
+
+node order_cmd {
+  label: "Order Command Handler"
+  type: service
+}
+
+node payment_cmd {
+  label: "Payment Command Handler"
+  type: service
+}
+
+node inventory_cmd {
+  label: "Inventory Command Handler"
+  type: service
+}
+
+node event_store {
+  label: "Event Store"
+  type: database
+  attrs {
+    tech: "eventstore"
+  }
+}
+
+node event_bus {
+  label: "Event Bus"
+  type: broker
+  attrs {
+    tech: "kafka"
+  }
+}
+
+node order_query {
+  label: "Order Read Model"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node inventory_query {
+  label: "Inventory Read Model"
+  type: database
+  attrs {
+    tech: "postgres"
+  }
+}
+
+node notification_svc {
+  label: "Notification Service"
+  type: service
+}
+
+edge api -> order_cmd {
+  kind: http
+  label: "place order"
+}
+
+edge order_cmd -> event_store {
+  kind: write
+  label: "OrderPlaced"
+}
+
+edge order_cmd -> event_bus {
+  kind: publish
+  label: "order.placed"
+  async: true
+}
+
+edge event_bus -> payment_cmd {
+  kind: subscribe
+  label: "order.placed"
+  async: true
+}
+
+edge event_bus -> inventory_cmd {
+  kind: subscribe
+  label: "order.placed"
+  async: true
+}
+
+edge payment_cmd -> event_bus {
+  kind: publish
+  label: "payment.completed | payment.failed"
+  async: true
+}
+
+edge inventory_cmd -> event_bus {
+  kind: publish
+  label: "inventory.reserved | inventory.failed"
+  async: true
+}
+
+edge event_bus -> order_query {
+  kind: stream
+  label: "project events"
+  async: true
+}
+
+edge event_bus -> inventory_query {
+  kind: stream
+  async: true
+}
+
+edge event_bus -> notification_svc {
+  kind: subscribe
+  async: true
+}
+
+edge api -> order_query {
+  kind: query
+  label: "GET /orders"
+}

@@ -1,0 +1,11 @@
+#!DATRO 1.0
+
+node x {
+  type: service
+}
+
+node y {
+  type: service
+}
+
+edge x -> y {}
