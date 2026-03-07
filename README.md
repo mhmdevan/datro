@@ -4,15 +4,16 @@
 
 <br/>
 
+[![CI](https://github.com/mhmdevan/datro/actions/workflows/ci.yml/badge.svg)](https://github.com/mhmdevan/datro/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.1.0-58a6ff?style=flat-square&logo=semver)](package.json)
-[![Tests](https://img.shields.io/badge/tests-206%20passing-3fb950?style=flat-square&logo=jest)](tests/)
+[![Tests](https://img.shields.io/badge/tests-257%20passing-3fb950?style=flat-square&logo=jest)](tests/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-3b82f6?style=flat-square&logo=typescript)](tsconfig.json)
 [![License](https://img.shields.io/badge/license-MIT-bc8cff?style=flat-square)](LICENSE)
 [![Schema](https://img.shields.io/badge/JSON%20Schema-Draft--07-f78166?style=flat-square)](schema/datro.schema.json)
 
 **The graph description language that treats your architecture as structured data — not a picture.**
 
-[Quick Start](#quick-start) · [Language Reference](#language-reference) · [CLI](#cli-reference) · [Examples](#examples) · [vs Mermaid](#vs-mermaid)
+[Quick Start](#quick-start) · [Language Reference](#language-reference) · [CLI](#cli-reference) · [Markdown](#markdown-embedding) · [Examples](#examples) · [vs Mermaid](#vs-mermaid) · [Contributing](#contributing)
 
 </div>
 
@@ -351,6 +352,11 @@ datro <command> [options] <file>
 | `datro export --to json <file>` | Print lossless DatroIR JSON to stdout |
 | `datro export --out <path> ...` | Write output to file instead of stdout |
 | `datro render <file> --out <path>` | Render to SVG or PNG via Graphviz |
+| `datro md check <file.md>` | Validate all Datro blocks in a Markdown file |
+| `datro md check --json <file.md>` | Machine-readable JSON validation output |
+| `datro md render <file.md>` | Render all Datro blocks to SVG in same directory |
+| `datro md render --out-dir ./assets --format png <file.md>` | Render to directory as PNG |
+| `datro md render --no-fail <file.md>` | Continue on errors (never exit 1) |
 
 ### CI Integration
 
@@ -360,6 +366,7 @@ datro <command> [options] <file>
   run: |
     datro validate arch/main.dtro
     datro fmt --check arch/main.dtro
+    datro md check docs/architecture.md
 ```
 
 ---
@@ -394,6 +401,150 @@ W602  line 52, col 5  Theme colour 'service: #EEEEEE' has contrast ratio 1.16:1
 | `W9xx` | Compatibility | `W902` unknown node type |
 | `I001` | Hints | Isolated node (no edges) |
 | `I601` | Hints | No palette defined, contrast cannot be verified |
+
+---
+
+## Markdown Embedding
+
+Live diagrams inside your docs — no separate diagram files, no broken links.
+
+### How it works
+
+Any Markdown fenced code block tagged `` ```datro ``, `` ```dtro ``, `` ```arch ``,
+or `` ```architecture `` is a Datro diagram.  The magic header is **optional** inside
+Markdown (it's auto-injected).
+
+````markdown
+```datro id=payment-flow title="Payment Flow"
+meta { title: "Payment Flow" }
+
+node api  { type: gateway  label: "API Gateway" }
+node pay  { type: service  label: "Payment Service" }
+node db   { type: database label: "Payments DB" }
+
+edge api -> pay { kind: http  label: "POST /charge" }
+edge pay -> db  { kind: query }
+
+constraint {
+  rule:     "database !-> external"
+  severity: error
+}
+```
+````
+
+### Path 1 — Pre-render in CI (recommended for docs sites)
+
+Generate SVG files during your build and commit them alongside your Markdown:
+
+```sh
+# Validate first (fails the build on errors)
+datro md check docs/architecture.md
+
+# Render all blocks to the assets directory
+datro md render docs/architecture.md --out-dir docs/assets
+```
+
+```yaml
+# .github/workflows/docs.yml
+- name: Validate + render diagrams
+  run: |
+    npx datro md check docs/*.md
+    npx datro md render docs/*.md --out-dir docs/assets --format svg
+- name: Commit rendered assets
+  run: |
+    git add docs/assets/
+    git diff --staged --quiet || git commit -m "chore: update rendered diagrams"
+```
+
+**Advantages:** Zero runtime dependency on Graphviz in production. Works with
+GitHub Pages, Netlify, Vercel, any static host. SVGs are diffable in PRs.
+
+### Path 2 — Runtime render in your app (Node.js servers)
+
+Render at request time using the remark or markdown-it plugin:
+
+#### remark (unified ecosystem — Astro, mdx, Next.js MDX, VitePress via remark)
+
+```ts
+import { unified }     from "unified";
+import remarkParse     from "remark-parse";
+import remarkStringify from "remark-stringify";
+import remarkRehype    from "remark-rehype";
+import rehypeStringify from "rehype-stringify";
+import { remarkDatro } from "datro";
+
+const processor = unified()
+  .use(remarkParse)
+  .use(remarkDatro, {
+    output: "inline-svg",   // "inline-svg" | "code" | "skip"
+    failOnError: true,      // throw vfile message on block errors
+  })
+  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(rehypeStringify, { allowDangerousHtml: true });
+
+const file = await processor.process(markdownSource);
+// Datro blocks are now <figure class="datro-diagram">…SVG…</figure>
+```
+
+#### markdown-it (VitePress, Docusaurus, custom)
+
+```ts
+import MarkdownIt              from "markdown-it";
+import { datroMarkdownItPlugin } from "datro";
+
+const md = new MarkdownIt();
+md.use(datroMarkdownItPlugin, {
+  output: "inline-svg",
+  failOnError: false,     // log errors, don't crash
+  onError: (errs, src) => console.warn("Datro errors:", errs),
+});
+
+const html = md.render(markdownSource);
+```
+
+### Output modes
+
+| Mode | When Graphviz is available | When Graphviz is absent |
+|------|---------------------------|------------------------|
+| `"inline-svg"` | Replaces block with `<figure>` + inline SVG | Replaces with styled `<pre>` + caption |
+| `"code"` | Leaves code block, adds `data-datro-valid` attribute | Same |
+| `"skip"` | No transformation (validate only) | Same |
+
+### Block meta attributes
+
+```markdown
+```datro id=my-arch title="Payment Architecture"
+```
+
+| Attribute | Used as |
+|-----------|---------|
+| `id` | Output file stem: `{markdown-name}-my-arch.svg` |
+| `title` | `<figcaption>` in SVG figure |
+
+### CSS for inline SVGs
+
+```css
+.datro-diagram {
+  margin: 2rem auto;
+  text-align: center;
+  overflow-x: auto;
+}
+.datro-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+.datro-caption {
+  font-size: 0.875rem;
+  color: #666;
+  margin-top: 0.5rem;
+}
+.datro-no-graphviz pre {
+  border: 1px dashed #ccc;
+  padding: 1rem;
+  font-size: 0.8rem;
+  color: #888;
+}
+```
 
 ---
 
@@ -471,33 +622,60 @@ import {
   parse, validate, format, resolve,
   exportDot, exportCytoscape, exportJsonIR,
   render,
+  // Kind plugin registry
+  registerKind, getKind, resolveKind,
+  // Markdown pipeline
+  extractDatroBlocks, checkMarkdownFile, renderMarkdownFile,
+  remarkDatro, datroMarkdownItPlugin,
 } from "datro";
 
-// Parse
+// ── Parse ─────────────────────────────────────────────────────────────────────
 const { ir, diagnostics, ok } = parse(source);
 
-// Validate
-const result = validate(ir);
-if (!result.ok) {
-  result.diagnostics
-    .filter(d => d.severity === "error")
-    .forEach(d => console.error(`${d.code}  ${d.message}`));
-}
+// ── Validate ──────────────────────────────────────────────────────────────────
+const result = validate(ir!);
+result.diagnostics
+  .filter(d => d.severity === "error")
+  .forEach(d => console.error(`${d.code}  ${d.message}`));
 
-// Format (canonical form)
-const canonical = format(ir);
+// ── Format (canonical form) ───────────────────────────────────────────────────
+const canonical = format(ir!);
 
-// Resolve imports
-import { resolve, fsFileReader } from "datro";
-const resolved = resolve(ir, "/path/to/project", fsFileReader);
+// ── Resolve imports ───────────────────────────────────────────────────────────
+import { fsFileReader } from "datro";
+const resolved = resolve(ir!, "/path/to/project", fsFileReader);
 
-// Export
-const dot        = exportDot(ir);
-const cytoscape  = exportCytoscape(ir);
-const json       = exportJsonIR(ir);
+// ── Export ────────────────────────────────────────────────────────────────────
+const dot        = exportDot(ir!);
+const cytoscape  = exportCytoscape(ir!);
+const json       = exportJsonIR(ir!);
 
-// Render to SVG/PNG (requires Graphviz)
-const svgBuffer = await render(ir, "svg");
+// ── Render SVG/PNG (requires Graphviz) ────────────────────────────────────────
+const { ok: renderOk, data } = render(ir!, "svg");
+
+// ── Kind-aware export (dispatches by meta.kind) ───────────────────────────────
+const plugin = resolveKind(ir!);        // falls back to architecture
+const dot2   = plugin?.export(ir!, { format: "dot" });
+
+// ── Markdown pipeline ─────────────────────────────────────────────────────────
+const blocks  = extractDatroBlocks(markdownSource);     // pure, no I/O
+const checked = checkMarkdownFile("docs/arch.md");      // validate only
+const rendered = renderMarkdownFile("docs/arch.md", {   // validate + render
+  outDir: "docs/assets",
+  format: "svg",
+});
+
+// ── Register a custom kind plugin ────────────────────────────────────────────
+import { registerKind, KindPlugin } from "datro";
+
+const myKind: KindPlugin = {
+  kind: "my-kind",
+  displayName: "My Custom Kind",
+  supportedFormats: ["json"],
+  validate: (ir) => [],
+  export: (ir, { format }) => JSON.stringify(ir),
+};
+registerKind(myKind);
 ```
 
 ### TypeScript Types
@@ -507,7 +685,9 @@ import type {
   DatroIR, IRNode, IREdge, IRGroup, IRMeta,
   IRConstraint, IRImport, IRLayout, IRTheme, IRStyle,
   Diagnostic, ParseResult, ValidationResult, ResolveResult,
-  NodeType, EdgeKind, EdgeDirection, LayoutAlgo,
+  NodeType, EdgeKind, EdgeDirection, LayoutAlgo, DiagramKind,
+  KindPlugin, KindExportOptions, KindRenderResult,
+  DatroBlock, MarkdownRenderOptions, MarkdownRenderResult,
 } from "datro";
 ```
 
@@ -593,12 +773,39 @@ datro/
 - [ ] **elk.js export** — browser-native ELK layout
 - [ ] **GitHub Action** — `datro/action@v1` for architecture gate in CI
 - [ ] **npm registry publish** — `npm install -g datro`
+- [ ] **Mindmap kind** — hierarchical topic maps with radial SVG layout
+- [ ] **State machine kind** — `state`, `transition` blocks, UML-style render
+- [ ] **Sequence kind** — actor lifelines, message arrows, activation boxes
+- [ ] **VS Code extension** — syntax highlighting, inline diagnostics, snippets, preview
+
+---
+
+## Contributing
+
+We welcome contributions of all kinds.
+
+```sh
+git clone https://github.com/mhmdevan/datro.git
+cd datro && npm install && npm test
+```
+
+| Document | Contents |
+|----------|----------|
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, workflow, PR checklist, how to add a kind |
+| [`GOVERNANCE.md`](GOVERNANCE.md) | Versioning, spec change tiers, release process |
+| [`SECURITY.md`](SECURITY.md) | Security model, limits, vulnerability reporting |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Community standards |
+| [`CHANGELOG.md`](CHANGELOG.md) | Version history |
+
+**CI:** Every PR runs `tsc --noEmit` + all 257 tests on Node 18, 20, and 22.
 
 ---
 
 <div align="center">
 
 **Datro** · MIT License · Built with TypeScript
+
+[![CI](https://github.com/mhmdevan/datro/actions/workflows/ci.yml/badge.svg)](https://github.com/mhmdevan/datro/actions/workflows/ci.yml)
 
 *Architecture deserves better than copy-paste diagrams.*
 
