@@ -34,33 +34,20 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
-      - name: Extract changelog entry
-        id: changelog
-        run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
-          # Extract section between ## [VERSION] and next ##
-          NOTES=$(awk "/^## \[$VERSION\]/{found=1; next} found && /^## /{exit} found{print}" CHANGELOG.md 2>/dev/null || echo "Release $GITHUB_REF_NAME")
-          echo "NOTES<<EOF" >> $GITHUB_OUTPUT
-          echo "$NOTES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: "Datro ${{ github.ref_name }}"
-          body: ${{ steps.changelog.outputs.NOTES }}
+          body_path: CHANGELOG.md
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
-          files: |
-            dist/**
+          files: dist/**
 
       - name: Publish to npm
-        if: "!contains(github.ref_name, '-')"
+        # Only publish stable releases when NPM_TOKEN is configured
+        if: "!contains(github.ref_name, '-') && secrets.NPM_TOKEN != ''"
         run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        continue-on-error: true   # don't fail release if npm publish fails
