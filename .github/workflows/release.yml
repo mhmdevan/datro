@@ -34,20 +34,31 @@ jobs:
         run: npm run build
 
       - name: Create GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release create "$TAG" \
-            --title "Datro $TAG" \
-            --notes-file CHANGELOG.md \
-            dist/**
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "Datro ${{ github.ref_name }}"
+          body: |
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full release notes.
+
+            ## Install
+            ```sh
+            npm install datro
+            ```
+
+            ## Quick start
+            ```sh
+            npx datro validate arch.dtro
+            npx datro fmt --write arch.dtro
+            npx datro md check docs/architecture.md
+            ```
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
   publish-npm:
     name: Publish to npm
     runs-on: ubuntu-latest
     needs: release
-    # Only run when NPM_TOKEN secret is configured
     if: "!contains(github.ref_name, '-')"
 
     steps:
